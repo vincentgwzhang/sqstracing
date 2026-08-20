@@ -1,0 +1,16 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "java",
+      "name": "SQS Consumer (OpenTelemetry)",
+      "request": "launch",
+      "mainClass": "com.example.sqsreceiver.SqsreceiverApplication",
+      "projectName": "sqsreceiver",
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "vmArgs": "-javaagent:${workspaceFolder}/opentelemetry-javaagent.jar",
+      "console": "integratedTerminal"
+    }
+  ]
+}

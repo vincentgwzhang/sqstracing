@@ -1,0 +1,212 @@
+Try Microservice A send SQS message, Microservice B receive SQS message.
+On client side, the message attribute as:
+
+```text
+{
+	SenderId=AIDATMCSACZ37O5IOKZY5, 
+	ApproximateFirstReceiveTimestamp=1787172582832, 
+	ApproximateReceiveCount=1, 
+	SentTimestamp=1787172582823, 
+	AWSTraceHeader=Root=1-fe8ba0c0-aa077d17df47ae91afa317bc;Parent=b06ad13a4b8c66f3;Sampled=1
+}
+```
+
+And message attributes as:
+
+```text
+{
+	JavaType=MessageAttributeValue(StringValue=java.lang.String, DataType=String), 
+	traceparent=MessageAttributeValue(StringValue=00-fe8ba0c0aa077d17df47ae91afa317bc-b06ad13a4b8c66f3-03, DataType=String)
+}
+```
+
+And following is notice point:
+* The external format of AWSTraceHeader.Root is always the AWS X-Ray trace ID format.
+* Using W3C, B3, or another OpenTelemetry propagator does not change Root into that propagator’s textual format.
+* When a propagator carries a compatible 128-bit trace ID, the same ID can be encoded in the AWS X-Ray Root format.
+* A propagator determines how trace context is transported between services; it does not change the format required by AWSTraceHeader.Root.
+
+
+
+
+| 配置值 | 协议 | 主要字段 |
+|---|---|---|
+| `tracecontext` | W3C Trace Context | `traceparent`、`tracestate` |
+| `baggage` | W3C Baggage | `baggage` |
+| `b3` | Zipkin B3 Single | `b3` |
+| `b3multi` | Zipkin B3 Multi | `X-B3-TraceId`、`X-B3-SpanId` 等 |
+| `jaeger` | Jaeger | `uber-trace-id` |
+| `ottrace` | OpenTracing | OpenTracing trace headers |
+| `xray` | AWS X-Ray | `X-Amzn-Trace-Id` 格式 |
+| `xray-lambda` | AWS X-Ray Lambda | Lambda 专用 X-Ray context |
+
+"vmArgs": "-javaagent:${workspaceFolder}/opentelemetry-javaagent.jar -Dotel.propagators=tracecontext",
+
+tracecontext, value = 00-394888901e836b8faebe941da6f38760-5946b44ff82f5353-03
+b3,           value = 202d4a54673ffee4d96791d9af6ce075-4739775bd5347877-1
+
+b3multi
+X-B3-Sampled=1
+X-B3-SpanId=edab978bd932bcb0
+X-B3-TraceId=3f1756ed0fb755d580ae59bc73062bb1
+
+jaeger
+uber-trace-id=41862399950a9a6aac64ce8c38b148e0:25cafb1d5981c930:0:1
+
+ottrace
+ot-tracer-sampled = true
+ot-tracer-spanid = 5a0c30c6f6b9e10a
+ot-tracer-traceid = 75b8deb0c85513e9
+
+xray
+X-Amzn-Trace-Id = Root=1-3921b93a-fb176a77f883f6c3e904d1ed;Parent=11269bae1716ed74;Sampled=1
+
+xray-lambda
+X-Amzn-Trace-Id = Root=1-12c3491c-611dd860b09409ffdfdf3176;Parent=57a679fe4fd63975;Sampled=1
+
+
+
+
+
+
+```md
+`OTEL_INSTRUMENTATION_AWS_SDK_EXPERIMENTAL_USE_PROPAGATOR_FOR_MESSAGING` controls whether the AWS SDK instrumentation additionally uses the globally configured OpenTelemetry propagator to inject and extract trace context through standard SQS message attributes.
+
+- When `false`, trace context is propagated through the AWS-specific `AWSTraceHeader` system attribute.
+- When `true`, `AWSTraceHeader` remains available, and the configured OTel propagator is additionally used:
+  - `tracecontext` adds `traceparent`.
+  - `b3` adds `b3`.
+- In this experiment, CloudWatch/X-Ray still produced a complete `Sender → SQS → Receiver` trace when the setting was `false`, confirming that `AWSTraceHeader` alone was sufficient.
+- Enabling it is useful for vendor-neutral propagation and compatibility with non-AWS OpenTelemetry backends.
+```
+
+
+
+<dependency>
+    <groupId>io.opentelemetry</groupId>
+    <artifactId>opentelemetry-extension-trace-propagators</artifactId>
+    <version>1.62.0</version>
+</dependency>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+| Propagator | Java 类 | Maven dependency | 状态 |
+|---|---|---|---|
+| W3C Trace Context | `W3CTraceContextPropagator` | `opentelemetry-api` | 推荐 |
+| B3 | `B3Propagator` | `opentelemetry-extension-trace-propagators` | 支持 |
+| AWS X-Ray | `AwsXrayPropagator` | `opentelemetry-aws-xray-propagator` | Alpha，AWS 兼容 |
+| Jaeger | `JaegerPropagator` | `opentelemetry-extension-trace-propagators` | Deprecated |
+| OT Trace | `OtTracePropagator` | `opentelemetry-extension-trace-propagators` | Deprecated |
+
+
+<dependency>
+    <groupId>io.opentelemetry</groupId>
+    <artifactId>opentelemetry-api</artifactId>
+    <version>1.62.0</version>
+</dependency>
+
+<dependency>
+    <groupId>io.opentelemetry</groupId>
+    <artifactId>opentelemetry-extension-trace-propagators</artifactId>
+    <version>1.62.0</version>
+</dependency>
+
+<dependency>
+    <groupId>io.opentelemetry.contrib</groupId>
+    <artifactId>opentelemetry-aws-xray-propagator</artifactId>
+    <version>1.59.0-alpha</version>
+</dependency>
+
+
+
+
+
+
+Yesterday, I completed end-to-end tracing for `Sender → SQS → Receiver` and verified it in CloudWatch.
+
+Today, I sent the same OpenTelemetry traces to Datadog and extended the flow to four Spring Boot services:
+
+`Before Sender → Sender → SQS → Receiver → After Receiver`
+
+I confirmed that all services are connected under one trace ID across both HTTP and SQS. Next, I’ll compare the trace visualization in CloudWatch and Datadog.
+
+And I will update the confluence page later today
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+## OpenTelemetry vs. Native Datadog Architecture
+
+| OpenTelemetry-based approach | Native Datadog approach |
+|---|---|
+| `opentelemetry-javaagent.jar` | `dd-java-agent.jar` |
+| OpenTelemetry Collector | Datadog Agent |
+| OTLP protocol | Datadog-native protocol |
+| Vendor-neutral instrumentation | Datadog-specific instrumentation |
+| Can export to CloudWatch, Datadog, and other backends | Designed specifically for Datadog |
+
+### OpenTelemetry-based architecture
+
+```text
+Java Application
++ opentelemetry-javaagent.jar
+          ↓ OTLP
+OpenTelemetry Collector
+          ↓ Datadog Exporter
+Datadog
+```
+
+The OpenTelemetry Java Agent automatically instruments the JVM application and generates telemetry. The OpenTelemetry Collector receives this data, processes it, and exports it to Datadog or other observability backends.
+
+### Native Datadog architecture
+
+```text
+Java Application
++ dd-java-agent.jar
+          ↓
+Datadog Agent
+          ↓
+Datadog
+```
+
+The Datadog Java Agent instruments the JVM application and generates Datadog APM traces. The independently running Datadog Agent receives the traces, collects infrastructure telemetry, and sends the data to Datadog.
+
+### Conclusion
+
+Both architectures normally include two components:
+
+1. An agent attached to the Java application for automatic instrumentation.
+2. An independently running collector or host agent that forwards telemetry to the backend.
+
+The OpenTelemetry approach offers vendor flexibility, while the native Datadog approach provides tighter integration with Datadog features.

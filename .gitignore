@@ -1,0 +1,41 @@
+# Maven build output
+**/target/
+**/build/
+**/.mvn/wrapper/maven-wrapper.jar
+
+# Application logs
+*.log
+
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+
+# OpenTelemetry agent binaries
+opentelemetry-javaagent.jar
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# Eclipse / Spring Tool Suite
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# NetBeans
+**/nbproject/private/
+**/nbbuild/
+**/dist/
+**/nbdist/
+**/.nb-gradle/
+
+# Operating-system files
+.DS_Store
+Thumbs.db
